@@ -67,7 +67,7 @@ class AwsCompatibilityTests(unittest.TestCase):
 
         self.assertIn("full Home Assistant restart", problem)
 
-    def test_manifest_pins_a_matched_aws_runtime(self) -> None:
+    def test_manifest_requires_a_matched_aws_runtime(self) -> None:
         manifest = json.loads(
             (ROOT / "custom_components" / "gecko" / "manifest.json").read_text(
                 encoding="utf-8"
@@ -75,8 +75,16 @@ class AwsCompatibilityTests(unittest.TestCase):
         )
 
         self.assertEqual(manifest["version"], "2.1.1")
-        self.assertIn("awscrt==0.36.1", manifest["requirements"])
-        self.assertIn("awsiotsdk==1.31.0", manifest["requirements"])
+        requirements = manifest["requirements"]
+        self.assertIn(
+            f"awscrt>={aws_compat.REQUIRED_AWSCRT_VERSION}", requirements
+        )
+        self.assertIn("awsiotsdk>=1.31.0", requirements)
+        # Exact pins conflict with the awscrt/awsiotsdk that Home Assistant
+        # core ships (e.g. via thinqconnect) and leave a mixed install.
+        for requirement in requirements:
+            if requirement.startswith(("awscrt", "awsiotsdk")):
+                self.assertNotIn("==", requirement)
 
 
 if __name__ == "__main__":
