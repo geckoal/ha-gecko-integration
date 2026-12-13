@@ -81,15 +81,13 @@ class GeckoFan(GeckoEntityAvailabilityMixin, CoordinatorEntity, FanEntity):
             FanEntityFeature.TURN_OFF | FanEntityFeature.TURN_ON
         )
 
-        # HA percentage is the pump's real speed, snapped to its step and range.
-        self._min_speed = self._max_speed = self._step = 0
+        # HA percentage is the pump's real speed; the step sets the number of UI steps.
+        self._step = 0
         speed_config = zone.speed_config
         if (
             FlowZoneCapabilities.SUPPORTS_SPEED_PRESETS in zone.capabilities
             and speed_config
         ):
-            self._min_speed = speed_config["minimum"]
-            self._max_speed = speed_config["maximum"]
             self._step = speed_config["stepIncrement"]
             self._attr_supported_features |= FanEntityFeature.SET_SPEED
             self._attr_speed_count = int(100 // self._step)
@@ -169,14 +167,18 @@ class GeckoFan(GeckoEntityAvailabilityMixin, CoordinatorEntity, FanEntity):
             raise HomeAssistantError(f"Cannot turn off {self._attr_name}: {err}") from err
 
     async def async_set_percentage(self, percentage: int) -> None:
-        """Set the pump speed, snapped to its step and bounded by its range."""
+        """Set the pump to the configured speed nearest to the percentage."""
         if percentage == 0:
             await self.async_turn_off()
             return
-        speed = round(percentage / self._step) * self._step
-        speed = min(max(speed, self._min_speed), self._max_speed)
+        zone = self._get_zone()
+        # Zero is reserved for turning off; pick the nearest configured speed.
+        speeds = [p.speed for p in zone.presets if p.speed > 0]
+        if not speeds:
+            raise HomeAssistantError(f"No speed available for {self._attr_name}")
+        speed = min(speeds, key=lambda s: abs(s - percentage))
         try:
-            self._get_zone().set_speed(speed)
+            zone.set_speed(speed)
         except ValueError as err:
             raise HomeAssistantError(
                 f"Invalid speed for {self._attr_name}: {err}"
