@@ -14,7 +14,7 @@
   "requirements": [
     "awscrt>=0.36.1",
     "awsiotsdk>=1.31.0",
-    "gecko-iot-client==1.0.3"
+    "gecko-iot-client==1.0.5"
   ],
   "version": "2.1.1"
 }
