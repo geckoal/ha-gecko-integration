@@ -74,7 +74,7 @@ class AwsCompatibilityTests(unittest.TestCase):
             )
         )
 
-        self.assertEqual(manifest["version"], "2.1.1")
+        self.assertEqual(manifest["version"], "2.2.0")
         requirements = manifest["requirements"]
         self.assertIn(
             f"awscrt>={aws_compat.REQUIRED_AWSCRT_VERSION}", requirements
