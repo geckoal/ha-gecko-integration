@@ -20,14 +20,14 @@ _LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 0
 
-# Map operation modes to user-friendly names (matches OperationModeController.mode_name)
+# Names match OperationModeController.mode_name. "Other" is a reported state only, never a
+# command, so it is left out and shows as unknown.
 WATERCARE_MODE_OPTIONS = [
     "Away",
-    "Standard", 
+    "Standard",
     "Savings",
     "Super Savings",
     "Weekender",
-    "Other"
 ]
 
 
