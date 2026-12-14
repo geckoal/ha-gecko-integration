@@ -1,0 +1,7 @@
+[tool.ruff]
+target-version = "py313"
+line-length = 120
+
+[tool.ruff.lint]
+# Formatting rules (W, I, UP) wait until the open contributor PRs are merged.
+select = ["E9", "F", "B"]
