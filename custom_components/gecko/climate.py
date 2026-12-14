@@ -141,7 +141,7 @@ class GeckoClimate(GeckoEntityAvailabilityMixin, CoordinatorEntity[GeckoVesselCo
     """
     
     _attr_has_entity_name = True
-    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_supported_features = ClimateEntityFeature.TARGET_TEMPERATURE
     _attr_hvac_modes = [HVACMode.HEAT]
     _attr_hvac_mode = HVACMode.HEAT
@@ -176,13 +176,9 @@ class GeckoClimate(GeckoEntityAvailabilityMixin, CoordinatorEntity[GeckoVesselCo
         status = self._zone.status
         self._attr_hvac_action = _HVAC_ACTION_BY_STATUS.get(status, HVACAction.IDLE)
 
-        self._attr_extra_state_attributes = {
-            "heat_source": _HEAT_SOURCE_BY_STATUS.get(status, "none"),
-            "heat_pump_error": status == TemperatureControlZoneStatus.HEAT_PUMP_ERROR,
-        }
 
-        self._attr_native_current_temperature = self._zone.temperature
-        self._attr_native_target_temperature = self._zone.target_temperature
+        self._attr_current_temperature = self._zone.temperature
+        self._attr_target_temperature = self._zone.target_temperature
         self._attr_max_temp = self._zone.max_temperature_set_point_c
         self._attr_min_temp = self._zone.min_temperature_set_point_c
 
@@ -190,14 +186,16 @@ class GeckoClimate(GeckoEntityAvailabilityMixin, CoordinatorEntity[GeckoVesselCo
         # docstring), so it is surfaced as an extra state attribute
         # rather than a settable preset.
         self._attr_extra_state_attributes = {
+            "heat_source": _HEAT_SOURCE_BY_STATUS.get(status, "none"),
+            "heat_pump_error": status == TemperatureControlZoneStatus.HEAT_PUMP_ERROR,
             "eco_mode": self._zone.mode.eco if self._zone.mode else None,
         }
 
         _LOGGER.debug(
             "Zone %s: current=%s°C, target=%s°C, status=%s",
             self._zone.id,
-            self._attr_native_current_temperature,
-            self._attr_native_target_temperature,
+            self._attr_current_temperature,
+            self._attr_target_temperature,
             status,
         )
     
