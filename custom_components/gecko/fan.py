@@ -20,6 +20,8 @@ from gecko_iot_client.models.flow_zone import FlowZone, FlowZoneCapabilities
 
 _LOGGER = logging.getLogger(__name__)
 
+PARALLEL_UPDATES = 0
+
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: GeckoConfigEntry,

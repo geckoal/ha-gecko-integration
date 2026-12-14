@@ -22,6 +22,8 @@ from gecko_iot_client.models.zone_types import ZoneType
 
 _LOGGER = logging.getLogger(__name__)
 
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,

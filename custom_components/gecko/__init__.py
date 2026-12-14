@@ -174,7 +174,7 @@ async def _setup_vessels_and_gecko_clients(hass: HomeAssistant, entry: ConfigEnt
     api_client = runtime_data.api_client
     
     # Match each vessel with its coordinator
-    for i, (vessel, coordinator) in enumerate(zip(vessels, runtime_data.coordinators)):
+    for i, (vessel, coordinator) in enumerate(zip(vessels, runtime_data.coordinators, strict=True)):
         vessel_name = vessel.get("name", f"Vessel {i}")
         
         try:

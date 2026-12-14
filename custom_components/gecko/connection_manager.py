@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -163,6 +162,11 @@ class GeckoConnectionManager:
                 _LOGGER.error("Failed to create connection for monitor %s: %s", monitor_id, e, exc_info=True)
                 raise
     
+    @property
+    def connections(self) -> dict[str, GeckoMonitorConnection]:
+        """Return a snapshot of the active connections by monitor id."""
+        return dict(self._connections)
+
     def get_connection(self, monitor_id: str) -> GeckoMonitorConnection | None:
         """Get existing connection for a monitor."""
         return self._connections.get(monitor_id)

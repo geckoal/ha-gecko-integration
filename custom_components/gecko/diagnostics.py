@@ -7,7 +7,6 @@ from typing import Any
 
 from gecko_iot_client import GeckoIotClient
 from gecko_iot_client.models.connectivity import ConnectivityStatus
-from gecko_iot_client.models.zone_types import ZoneType
 
 from homeassistant.core import HomeAssistant
 
@@ -104,7 +103,7 @@ def _get_connection_diagnostics(connection_manager) -> dict[str, Any]:
         return {}
     
     connections = {}
-    for monitor_id, connection in connection_manager._connections.items():
+    for monitor_id, connection in connection_manager.connections.items():
         conn_data = {
             "monitor_id": monitor_id,
             "vessel_name": connection.vessel_name,

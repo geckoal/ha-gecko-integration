@@ -30,6 +30,8 @@ from gecko_iot_client.models.temperature_control_zone import (
 
 _LOGGER = logging.getLogger(__name__)
 
+PARALLEL_UPDATES = 0
+
 # Maps the device's granular status to Home Assistant's HVACAction.
 # TemperatureControlZoneStatus.HEAT_PUMP_ERROR has no HVACAction
 # equivalent (HVACAction has no "error" value), so it's mapped to IDLE

@@ -9,6 +9,7 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntityDescription,
     BinarySensorDeviceClass,
 )
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers import device_registry as dr
@@ -21,28 +22,34 @@ from . import GeckoConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
+PARALLEL_UPDATES = 0
+
 BINARY_SENSOR_DESCRIPTIONS: tuple[BinarySensorEntityDescription, ...] = (
     BinarySensorEntityDescription(
         key="gateway_status",
-        name="Gateway Status",
+        translation_key="gateway_status",
+        entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:router-wireless",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
     ),
     BinarySensorEntityDescription(
         key="vessel_status",
-        name="Spa Status", 
+        translation_key="vessel_status",
+        entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:hot-tub",
         device_class=BinarySensorDeviceClass.RUNNING,
     ),
     BinarySensorEntityDescription(
         key="transport_connection",
-        name="Transport Connection",
+        translation_key="transport_connection",
+        entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:cloud-check",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
     ),
     BinarySensorEntityDescription(
         key="overall_connection",
-        name="Overall Connection",
+        translation_key="overall_connection",
+        entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:connection",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
     ),
