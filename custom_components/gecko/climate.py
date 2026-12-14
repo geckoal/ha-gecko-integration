@@ -30,6 +30,8 @@ from gecko_iot_client.models.temperature_control_zone import (
 
 _LOGGER = logging.getLogger(__name__)
 
+PARALLEL_UPDATES = 0
+
 # Maps the device's granular status to Home Assistant's HVACAction.
 # TemperatureControlZoneStatus.HEAT_PUMP_ERROR has no HVACAction
 # equivalent (HVACAction has no "error" value), so it's mapped to IDLE
@@ -174,10 +176,6 @@ class GeckoClimate(GeckoEntityAvailabilityMixin, CoordinatorEntity[GeckoVesselCo
         status = self._zone.status
         self._attr_hvac_action = _HVAC_ACTION_BY_STATUS.get(status, HVACAction.IDLE)
 
-        self._attr_extra_state_attributes = {
-            "heat_source": _HEAT_SOURCE_BY_STATUS.get(status, "none"),
-            "heat_pump_error": status == TemperatureControlZoneStatus.HEAT_PUMP_ERROR,
-        }
 
         self._attr_current_temperature = self._zone.temperature
         self._attr_target_temperature = self._zone.target_temperature
@@ -188,6 +186,8 @@ class GeckoClimate(GeckoEntityAvailabilityMixin, CoordinatorEntity[GeckoVesselCo
         # docstring), so it is surfaced as an extra state attribute
         # rather than a settable preset.
         self._attr_extra_state_attributes = {
+            "heat_source": _HEAT_SOURCE_BY_STATUS.get(status, "none"),
+            "heat_pump_error": status == TemperatureControlZoneStatus.HEAT_PUMP_ERROR,
             "eco_mode": self._zone.mode.eco if self._zone.mode else None,
         }
 

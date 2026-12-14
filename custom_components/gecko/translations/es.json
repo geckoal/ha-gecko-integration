@@ -1,0 +1,56 @@
+{
+  "config": {
+    "step": {
+      "pick_implementation": {
+        "title": "Elige un método de autenticación"
+      },
+      "reauth_confirm": {
+        "title": "Volver a autenticarse con Gecko",
+        "description": "Tu autenticación de Gecko ha caducado. Vuelve a autenticarte para restablecer la conexión."
+      }
+    },
+    "abort": {
+      "already_configured": "La cuenta ya está configurada",
+      "already_in_progress": "Ya hay una configuración en curso",
+      "oauth_error": "Se han recibido datos de token no válidos.",
+      "oauth_failed": "Error al obtener el token de acceso.",
+      "oauth_timeout": "Tiempo de espera agotado al resolver el token OAuth.",
+      "oauth_unauthorized": "Error de autorización OAuth al obtener el token de acceso.",
+      "missing_configuration": "El componente no está configurado. Sigue la documentación.",
+      "authorize_url_timeout": "Tiempo de espera agotado al generar la URL de autorización.",
+      "no_url_available": "No hay ninguna URL disponible. Para obtener información sobre este error, [consulta la sección de ayuda]({docs_url})",
+      "user_rejected_authorize": "Vinculación de la cuenta rechazada: {error}",
+      "reauth_successful": "La reautenticación se ha realizado correctamente",
+      "api_error": "No se ha podido conectar con la API de Gecko. Inténtalo de nuevo más tarde."
+    },
+    "create_entry": {
+      "default": "Autenticado correctamente"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "gateway_status": {
+        "name": "Estado de la pasarela"
+      },
+      "vessel_status": {
+        "name": "Estado del spa"
+      },
+      "transport_connection": {
+        "name": "Conexión de transporte"
+      },
+      "overall_connection": {
+        "name": "Conexión general"
+      }
+    },
+    "select": {
+      "watercare_mode": {
+        "name": "Modo de tratamiento del agua"
+      }
+    }
+  },
+  "exceptions": {
+    "unsupported_hvac_mode": {
+      "message": "Solo se admite el modo calefacción."
+    }
+  }
+}

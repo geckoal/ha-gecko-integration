@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.const import EntityCategory
@@ -19,14 +18,16 @@ from . import GeckoConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
-# Map operation modes to user-friendly names (matches OperationModeController.mode_name)
+PARALLEL_UPDATES = 0
+
+# Names match OperationModeController.mode_name. "Other" is a reported state only, never a
+# command, so it is left out and shows as unknown.
 WATERCARE_MODE_OPTIONS = [
     "Away",
-    "Standard", 
+    "Standard",
     "Savings",
     "Super Savings",
     "Weekender",
-    "Other"
 ]
 
 
@@ -84,7 +85,7 @@ class GeckoWatercareSelectEntity(GeckoEntityAvailabilityMixin, CoordinatorEntity
         self._vessel_id = vessel_id
 
         # Set up entity attributes — has_entity_name=True means HA prepends device name
-        self._attr_name = "Watercare Mode"
+        self._attr_translation_key = "watercare_mode"
         self._attr_unique_id = f"{vessel_id}_watercare_mode"
         self._attr_icon = "mdi:hot-tub"
         self._attr_entity_category = EntityCategory.CONFIG
@@ -115,7 +116,7 @@ class GeckoWatercareSelectEntity(GeckoEntityAvailabilityMixin, CoordinatorEntity
             # Schedule async state update
             self.hass.async_create_task(self._async_update_state())
         except Exception as e:
-            _LOGGER.debug("Error scheduling state update for %s: %s", self._attr_name, e)
+            _LOGGER.debug("Error scheduling state update for %s: %s", self._vessel_name, e)
 
     async def _async_update_state(self) -> None:
         """Update the select state asynchronously."""
@@ -126,13 +127,13 @@ class GeckoWatercareSelectEntity(GeckoEntityAvailabilityMixin, CoordinatorEntity
             if gecko_client and gecko_client.operation_mode_controller:
                 # Use the clean API to get current mode name
                 self._attr_current_option = gecko_client.operation_mode_controller.mode_name
-                _LOGGER.debug("Updated watercare mode for %s: %s", self._attr_name, self._attr_current_option)
+                _LOGGER.debug("Updated watercare mode for %s: %s", self._vessel_name, self._attr_current_option)
             else:
-                _LOGGER.debug("Gecko client or operation mode controller not available for %s", self._attr_name)
+                _LOGGER.debug("Gecko client or operation mode controller not available for %s", self._vessel_name)
                 self._attr_current_option = None
                 
         except Exception as e:
-            _LOGGER.debug("Could not get operation mode for %s: %s", self._attr_name, e)
+            _LOGGER.debug("Could not get operation mode for %s: %s", self._vessel_name, e)
             self._attr_current_option = None
         
         # Availability is now updated via CONNECTIVITY_UPDATE events, not polling
@@ -146,7 +147,7 @@ class GeckoWatercareSelectEntity(GeckoEntityAvailabilityMixin, CoordinatorEntity
             _LOGGER.error("Invalid watercare mode option: %s", option)
             return
         
-        _LOGGER.debug("Setting watercare mode for %s to %s", self._attr_name, option)
+        _LOGGER.debug("Setting watercare mode for %s to %s", self._vessel_name, option)
         
         try:
             # Get the gecko client for this vessel
@@ -166,10 +167,10 @@ class GeckoWatercareSelectEntity(GeckoEntityAvailabilityMixin, CoordinatorEntity
             gecko_client.operation_mode_controller.set_mode_by_name(option)
             
             # Let the coordinator update handle state changes
-            _LOGGER.debug("Sent watercare mode command for %s", self._attr_name)
+            _LOGGER.debug("Sent watercare mode command for %s", self._vessel_name)
             
             # Request coordinator refresh to get updated state from the device
             await self.coordinator.async_request_refresh()
                 
         except Exception as e:
-            _LOGGER.error("Error setting watercare mode for %s: %s", self._attr_name, e)
+            _LOGGER.error("Error setting watercare mode for %s: %s", self._vessel_name, e)
