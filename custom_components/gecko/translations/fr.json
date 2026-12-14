@@ -1,0 +1,56 @@
+{
+  "config": {
+    "step": {
+      "pick_implementation": {
+        "title": "Choisir une méthode d'authentification"
+      },
+      "reauth_confirm": {
+        "title": "Se réauthentifier auprès de Gecko",
+        "description": "Votre authentification Gecko a expiré. Veuillez vous réauthentifier pour rétablir la connexion."
+      }
+    },
+    "abort": {
+      "already_configured": "Le compte est déjà configuré",
+      "already_in_progress": "Une configuration est déjà en cours",
+      "oauth_error": "Données de jeton reçues non valides.",
+      "oauth_failed": "Erreur lors de l'obtention du jeton d'accès.",
+      "oauth_timeout": "Délai dépassé lors de la récupération du jeton OAuth.",
+      "oauth_unauthorized": "Erreur d'autorisation OAuth lors de l'obtention du jeton d'accès.",
+      "missing_configuration": "Le composant n'est pas configuré. Veuillez suivre la documentation.",
+      "authorize_url_timeout": "Délai dépassé lors de la génération de l'URL d'autorisation.",
+      "no_url_available": "Aucune URL disponible. Pour plus d'informations sur cette erreur, [consultez la section d'aide]({docs_url})",
+      "user_rejected_authorize": "Association du compte refusée : {error}",
+      "reauth_successful": "La réauthentification a réussi",
+      "api_error": "Impossible de se connecter à l'API Gecko. Veuillez réessayer plus tard."
+    },
+    "create_entry": {
+      "default": "Authentification réussie"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "gateway_status": {
+        "name": "État de la passerelle"
+      },
+      "vessel_status": {
+        "name": "État du spa"
+      },
+      "transport_connection": {
+        "name": "Connexion au transport"
+      },
+      "overall_connection": {
+        "name": "Connexion globale"
+      }
+    },
+    "select": {
+      "watercare_mode": {
+        "name": "Mode de traitement de l'eau"
+      }
+    }
+  },
+  "exceptions": {
+    "unsupported_hvac_mode": {
+      "message": "Seul le mode chauffage est pris en charge."
+    }
+  }
+}

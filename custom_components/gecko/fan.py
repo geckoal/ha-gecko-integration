@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
-
 from homeassistant.components.fan import FanEntity, FanEntityFeature
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -20,6 +19,8 @@ from gecko_iot_client.models.zone_types import ZoneType, FlowZoneType
 from gecko_iot_client.models.flow_zone import FlowZone, FlowZoneCapabilities
 
 _LOGGER = logging.getLogger(__name__)
+
+PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -58,7 +59,7 @@ class GeckoFan(GeckoEntityAvailabilityMixin, CoordinatorEntity, FanEntity):
 
     _attr_has_entity_name = True
     coordinator: GeckoVesselCoordinator
-    
+
     def __init__(
         self,
         coordinator: GeckoVesselCoordinator,
@@ -79,24 +80,26 @@ class GeckoFan(GeckoEntityAvailabilityMixin, CoordinatorEntity, FanEntity):
             identifiers={(DOMAIN, str(coordinator.vessel_id))},
         )
         self._attr_supported_features = (
-            FanEntityFeature.TURN_OFF | FanEntityFeature.TURN_ON 
+            FanEntityFeature.TURN_OFF | FanEntityFeature.TURN_ON
         )
-        
-        if FlowZoneCapabilities.SUPPORTS_SPEED_PRESETS in self._zone.capabilities:
+
+        # HA percentage is the pump's real speed; the step sets the number of UI steps.
+        self._step = 0
+        speed_config = zone.speed_config
+        if (
+            FlowZoneCapabilities.SUPPORTS_SPEED_PRESETS in zone.capabilities
+            and speed_config
+        ):
+            self._step = speed_config["stepIncrement"]
             self._attr_supported_features |= FanEntityFeature.SET_SPEED
-            
-            self._speed_list = [preset.name for preset in self._zone.presets]
-        
-            self._attr_speed_list = self._speed_list
-        
-        # Set icon based on zone type
+            self._attr_speed_count = int(100 // self._step)
+
         self._attr_icon = self._get_icon_for_zone_type()
-        
-        # Initialize state and availability from zone (will be set by async_added_to_hass event registration)
+
+        # Availability is set by async_added_to_hass event registration
         self._attr_available = False
         self._update_from_zone()
- 
-        
+
     def _get_icon_for_zone_type(self) -> str:
         """Return icon based on flow zone type."""
         zone_type = self._zone.type
@@ -106,83 +109,79 @@ class GeckoFan(GeckoEntityAvailabilityMixin, CoordinatorEntity, FanEntity):
             return "mdi:wind-power"
         else:  # FLOW_ZONE (pump)
             return "mdi:pump"
-    
+
     async def async_added_to_hass(self) -> None:
         """Register update callback when entity is added to hass."""
         await super().async_added_to_hass()
         self.coordinator.async_add_listener(self._handle_coordinator_update)
-        
-  
+
     def _update_from_zone(self) -> None:
         """Update state attributes from zone data."""
         self._attr_is_on = self._zone.active
-        self._attr_percentage = int(self._zone.speed) if self._zone.speed is not None else 0
-        
-        if isinstance(self._zone.speed, (int, float)):
-            if self._zone.speed < 34:
-                self._attr_speed = "low"
-            elif self._zone.speed < 67:
-                self._attr_speed = "medium"
-            elif self._zone.speed <= 100:
-                self._attr_speed = "high"
-        
+        self._attr_percentage = (
+            int(self._zone.speed) if self._zone.speed is not None else 0
+        )
         if not self._zone.active:
-            self._attr_speed = "off"
             self._attr_is_on = False
-    
+
     @callback
     def _handle_coordinator_update(self) -> None:
-        _LOGGER.debug("Updating fan %s: is_on=%s, speed=%s", self._attr_name, self._attr_is_on, self._attr_speed)
+        _LOGGER.debug(
+            "Updating fan %s: is_on=%s, percentage=%s",
+            self._attr_name,
+            self._attr_is_on,
+            self._attr_percentage,
+        )
         self._update_from_zone()
         self.async_write_ha_state()
-        
-    async def async_turn_on(self, percentage: int | None = None, preset_mode: str | None = None, **kwargs) -> None:
-        """Turn the fan on. Optionally set speed by percentage."""
-        _LOGGER.debug("Turning on pump %s", self._attr_name)
-        # Map percentage to speed
-        speed = "low"
-        if percentage is not None:
-            if percentage < 34:
-                speed = "low"
-            elif percentage < 67:
-                speed = "medium"
-            else:
-                speed = "high"
-        await self.async_set_speed(speed)
-        
-    async def async_turn_off(self, **kwargs) -> None:
-        """Turn the fan off."""
-        self._zone.deactivate()
-        
+
     @property
     def is_on(self) -> bool | None:
         """Return true if the entity is on."""
-        return self._attr_is_on 
-        
-    async def async_set_speed(self, speed: str) -> None:
-        # Map string speed to integer value expected by Gecko API
-        speed_map = {
-            "off": 0,
-            "low": 1,
-            "medium": 2,
-            "high": 3,
-        }
-        speed_value = speed_map.get(speed, 0)
+        return self._attr_is_on
+
+    def _get_zone(self) -> FlowZone:
+        """Return the live zone for this entity from the coordinator."""
+        zones = self._coordinator.get_zones_by_type(ZoneType.FLOW_ZONE)
+        zone = next((z for z in zones if z.id == self._zone.id), None)
+        if not isinstance(zone, FlowZone):
+            raise HomeAssistantError(f"Pump zone {self._zone.id} is not available")
+        return zone
+
+    async def async_turn_on(
+        self,
+        percentage: int | None = None,
+        preset_mode: str | None = None,
+        **kwargs,
+    ) -> None:
+        """Turn the pump on, at the given speed percentage if provided."""
+        _LOGGER.debug("Turning on pump %s", self._attr_name)
+        if percentage is not None and self._step:
+            await self.async_set_percentage(percentage)
+            return
+        self._get_zone().activate()
+
+    async def async_turn_off(self, **kwargs) -> None:
+        """Turn the pump off."""
         try:
-            gecko_client = await self._coordinator.get_gecko_client()
-            if not gecko_client:
-                _LOGGER.error("No gecko client available for %s", self._attr_name)
-                return
-            pump_zones = self._coordinator.get_zones_by_type(ZoneType.FLOW_ZONE)
-            zone = next((z for z in pump_zones if z.id == self._zone.id), None)
-            if zone:
-                set_speed_method = getattr(zone, "set_speed", None)
-                if set_speed_method and callable(set_speed_method):
-                    set_speed_method(speed_value)
-                    # Let the coordinator update handle state changes
-                else:
-                    _LOGGER.warning("Zone %s does not have set_speed method", zone.id)
-            else:
-                _LOGGER.warning("Could not find pump zone %s", self._zone.id)
-        except Exception as e:
-            _LOGGER.error("Error setting pump %s speed: %s", self._attr_name, e)
+            self._get_zone().deactivate()
+        except RuntimeError as err:
+            raise HomeAssistantError(f"Cannot turn off {self._attr_name}: {err}") from err
+
+    async def async_set_percentage(self, percentage: int) -> None:
+        """Set the pump to the configured speed nearest to the percentage."""
+        if percentage == 0:
+            await self.async_turn_off()
+            return
+        zone = self._get_zone()
+        # Zero is reserved for turning off; pick the nearest configured speed.
+        speeds = [p.speed for p in zone.presets if p.speed > 0]
+        if not speeds:
+            raise HomeAssistantError(f"No speed available for {self._attr_name}")
+        speed = min(speeds, key=lambda s: abs(s - percentage))
+        try:
+            zone.set_speed(speed)
+        except ValueError as err:
+            raise HomeAssistantError(
+                f"Invalid speed for {self._attr_name}: {err}"
+            ) from err

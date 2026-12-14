@@ -28,32 +28,29 @@
     }
   },
   "entity": {
-    "sensor": {
-      "rf_strength": {
-        "name": "RF Signal Strength"
-      },
-      "rf_channel": {
-        "name": "RF Channel"
-      },
+    "binary_sensor": {
       "gateway_status": {
         "name": "Gateway Status"
       },
       "vessel_status": {
         "name": "Spa Status"
+      },
+      "transport_connection": {
+        "name": "Transport Connection"
+      },
+      "overall_connection": {
+        "name": "Overall Connection"
       }
     },
     "select": {
       "watercare_mode": {
-        "name": "Watercare Mode",
-        "state": {
-          "away": "Away",
-          "standard": "Standard",
-          "savings": "Savings",
-          "super_savings": "Super Savings",
-          "weekender": "Weekender",
-          "other": "Other"
-        }
+        "name": "Watercare Mode"
       }
+    }
+  },
+  "exceptions": {
+    "unsupported_hvac_mode": {
+      "message": "Only the heat mode is supported."
     }
   }
 }

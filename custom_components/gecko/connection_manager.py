@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -17,6 +16,7 @@ from gecko_iot_client.models.events import EventChannel
 from gecko_iot_client import GeckoIotClient
 from gecko_iot_client.transporters.mqtt import MqttTransporter
 
+from .aws_compat import ensure_aws_crt_compatible
 from .const import DOMAIN, CONFIG_TIMEOUT
 
 _LOGGER = logging.getLogger(__name__)
@@ -118,6 +118,11 @@ class GeckoConnectionManager:
             # Create new connection
             
             try:
+                # awscrt is a native extension. Validate the loaded package
+                # before entering MQTT client construction so an old Python
+                # 3.14/aarch64 wheel cannot terminate Home Assistant.
+                await self.hass.async_add_executor_job(ensure_aws_crt_compatible)
+
                 # Create transporter and client 
                 transporter = MqttTransporter(
                     broker_url=websocket_url, 
@@ -157,6 +162,11 @@ class GeckoConnectionManager:
                 _LOGGER.error("Failed to create connection for monitor %s: %s", monitor_id, e, exc_info=True)
                 raise
     
+    @property
+    def connections(self) -> dict[str, GeckoMonitorConnection]:
+        """Return a snapshot of the active connections by monitor id."""
+        return dict(self._connections)
+
     def get_connection(self, monitor_id: str) -> GeckoMonitorConnection | None:
         """Get existing connection for a monitor."""
         return self._connections.get(monitor_id)
@@ -234,6 +244,8 @@ class GeckoConnectionManager:
                 
                 # Brief delay before reconnecting
                 await asyncio.sleep(RECONNECT_DELAY)
+
+                await self.hass.async_add_executor_job(ensure_aws_crt_compatible)
                 
                 # Create new transporter and client with fresh URL
                 transporter = MqttTransporter(
@@ -316,6 +328,8 @@ class GeckoConnectionManager:
                 
                 if new_url != connection.websocket_url:
                     connection.websocket_url = new_url
+
+                await self.hass.async_add_executor_job(ensure_aws_crt_compatible)
 
                 # Re-instantiate transporter and gecko client with new token
                 transporter = MqttTransporter(

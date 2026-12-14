@@ -15,7 +15,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from gecko_iot_client.models.zone_types import ZoneType, AbstractZone
 
 from .const import DOMAIN
-from .connection_manager import async_get_connection_manager, GeckoMonitorConnection
+from .connection_manager import async_get_connection_manager
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -68,6 +68,7 @@ class GeckoVesselCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Simple connection tracking
         self._consecutive_failures = 0
         self._reconnect_attempts = 0
+        self._next_reconnect_time = 0.0
 
     def register_zone_update_callback(self, callback):
         """Register a callback to be called when zone data updates."""
@@ -137,7 +138,7 @@ class GeckoVesselCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         transporter gave up), this provides a higher-level retry.
         """
         now = self.hass.loop.time()
-        next_allowed = getattr(self, "_next_reconnect_time", 0.0)
+        next_allowed = self._next_reconnect_time
         if now < next_allowed:
             _LOGGER.debug(
                 "Skipping reconnect for %s; next attempt in %.0fs",
