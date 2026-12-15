@@ -25,6 +25,10 @@ MAX_CONSECUTIVE_FAILURES = 3  # max failures before attempting reconnect
 RECONNECT_DELAY = 1  # seconds to wait before reconnecting
 INITIAL_ZONE_TIMEOUT = 60.0  # seconds to wait for initial zone data
 MAX_RECONNECT_BACKOFF = 300  # max seconds between reconnect attempts (5 min)
+# The spa does not publish every change it makes itself, and the client only
+# requests the shadow on connect, so request it on a timer as a backstop.
+STATE_REFRESH_INTERVAL = 60  # seconds between shadow state requests
+STATE_REQUEST_TIMEOUT = 30  # seconds before an unanswered request is dropped
 
 
 class GeckoVesselCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -69,6 +73,8 @@ class GeckoVesselCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._consecutive_failures = 0
         self._reconnect_attempts = 0
         self._next_reconnect_time = 0.0
+        self._next_state_request = 0.0
+        self._state_request_sent_at = 0.0
 
     def register_zone_update_callback(self, callback):
         """Register a callback to be called when zone data updates."""
@@ -115,11 +121,44 @@ class GeckoVesselCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 # Connection is healthy, reset all failure counters
                 self._consecutive_failures = 0
                 self._reconnect_attempts = 0
+                await self._async_request_state(connection)
             
             # Data will be updated by geckoIotClient callbacks
             return {"status": "active", "vessel_id": self.vessel_id}
         except Exception as exception:
             raise UpdateFailed(f"Error communicating with Gecko API for vessel {self.vessel_name}: {exception}") from exception
+
+    async def _async_request_state(self, connection: Any) -> None:
+        """Ask the spa for its full shadow state every STATE_REFRESH_INTERVAL.
+
+        The answer arrives on the same path as the state loaded on connect, so
+        zones and entities update from it with no further work here.
+        """
+        now = self.hass.loop.time()
+        # Half a coordinator tick of slack, so a 60 s interval with 30 s ticks
+        # fires every second tick rather than every third.
+        if now < self._next_state_request - UPDATE_INTERVAL_SECONDS / 2:
+            return
+        self._next_state_request = now + STATE_REFRESH_INTERVAL
+        transporter = getattr(connection.gecko_client, "transporter", None)
+        if transporter is None:
+            return
+        # load_state() ignores a request while an earlier one is unanswered, so
+        # a lost answer would otherwise block every later request.
+        pending = getattr(transporter, "_state_future", None)
+        if (
+            pending is not None
+            and not pending.done()
+            and now - self._state_request_sent_at > STATE_REQUEST_TIMEOUT
+        ):
+            _LOGGER.debug("Dropping unanswered state request for %s", self.vessel_name)
+            transporter._state_future = None
+        try:
+            await self.hass.async_add_executor_job(transporter.load_state)
+        except Exception as err:  # noqa: BLE001 - a missed refresh is retried next interval
+            _LOGGER.debug("State request for %s failed: %s", self.vessel_name, err)
+            return
+        self._state_request_sent_at = now
 
     def get_zones_by_type(self, zone_type: ZoneType) -> List[AbstractZone]:
         """Get zones of a specific type for this vessel (no monitor_id needed)."""
