@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+
 from homeassistant.components.fan import FanEntity, FanEntityFeature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -21,6 +23,12 @@ from gecko_iot_client.models.flow_zone import FlowZone, FlowZoneCapabilities
 _LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 0
+
+# The spa ignores a speed change for an inactive flow zone, so a request above
+# the lowest speed from off starts the pump at its lowest speed first.
+ACTIVATION_TIMEOUT = 8.0
+ACTIVATION_POLL_INTERVAL = 0.25
+ACTIVATION_MIN_DELAY = 1.5
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -180,8 +188,42 @@ class GeckoFan(GeckoEntityAvailabilityMixin, CoordinatorEntity, FanEntity):
             raise HomeAssistantError(f"No speed available for {self._attr_name}")
         speed = min(speeds, key=lambda s: abs(s - percentage))
         try:
-            zone.set_speed(speed)
+            await self._async_start_at_lowest_speed(zone, min(speeds), speed)
+            # Publishing waits up to 5 s for the broker's PUBACK.
+            await self.hass.async_add_executor_job(zone.set_speed, speed)
         except ValueError as err:
             raise HomeAssistantError(
                 f"Invalid speed for {self._attr_name}: {err}"
             ) from err
+
+    async def _async_start_at_lowest_speed(
+        self, zone: FlowZone, lowest: int, speed: int
+    ) -> None:
+        """Start an inactive zone at its lowest speed before a higher one.
+
+        An in.touch 3 ignores {"speed": high, "active": true} for an inactive
+        zone, but obeys a lowest-speed request, and then the higher speed.
+        set_speed() marks the zone active locally before it publishes, so wait
+        for a zone update from the spa that arrived after the publish.
+        """
+        if zone.active or speed == lowest:
+            return
+        seq_before = self._coordinator.zone_update_seq
+        await self.hass.async_add_executor_job(zone.set_speed, lowest)
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        while loop.time() - started < ACTIVATION_TIMEOUT:
+            await asyncio.sleep(ACTIVATION_POLL_INTERVAL)
+            zone = self._get_zone()
+            if (
+                self._coordinator.zone_update_seq > seq_before
+                and zone.active
+                and loop.time() - started >= ACTIVATION_MIN_DELAY
+            ):
+                return
+        _LOGGER.warning(
+            "%s did not report active within %.0f s; sending speed %s anyway",
+            self._attr_name,
+            ACTIVATION_TIMEOUT,
+            speed,
+        )

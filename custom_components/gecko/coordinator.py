@@ -70,12 +70,17 @@ class GeckoVesselCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._reconnect_attempts = 0
         self._next_reconnect_time = 0.0
 
+        # Counts zone updates received from the spa, so a caller can wait for
+        # a reported state newer than its own publish.
+        self.zone_update_seq = 0
+
     def register_zone_update_callback(self, callback):
         """Register a callback to be called when zone data updates."""
         self._zone_update_callbacks.append(callback)
 
     async def _async_handle_zone_update(self, data: dict[str, Any]) -> None:
         """Handle zone update in the event loop."""
+        self.zone_update_seq += 1
         # Trigger entity discovery when zones are updated
         self.async_set_updated_data(data)
         
